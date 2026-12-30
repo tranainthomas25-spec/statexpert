@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const lire = f => { try { return JSON.parse(fs.readFileSync(`data/${f}.json`, 'utf8')); } catch (e) { return null; } };
+fs.mkdirSync('data', { recursive: true });
 const now = Date.now(), JOUR = 864e5;
 const an = new Date().getUTCMonth() >= 6 ? new Date().getUTCFullYear() : new Date().getUTCFullYear() - 1;
 async function txt(u, ok404) {
@@ -11,7 +12,7 @@ async function txt(u, ok404) {
     try {
       const r = await fetch(u, { headers: { 'accept-language': 'fr,en;q=0.8', 'user-agent': 'Mozilla/5.0 (compatible; StatExpert/1.0; +https://github.com/tranainthomas25-spec/statexpert)' }, signal: AbortSignal.timeout(40000) });
       if (r.ok) return await r.text();
-      if (r.status === 404 && ok404) return null;
+      if ([400, 404].includes(r.status) && ok404) return null;
       if ([401, 403].includes(r.status)) throw new Error('refus ' + r.status);
       console.log('HTTP', r.status, u);
     } catch (e) { if (/refus/.test(e.message)) throw e; console.log('erreur', e.message, u); }

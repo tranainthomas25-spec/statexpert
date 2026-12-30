@@ -18,8 +18,29 @@
       p: { n: "Points", c: "PTS", phi: 1.15, adv: .8, f: g => g.g + g.a },
       g: { n: "Buts", c: "BUTS", phi: 1.05, adv: .8, f: g => g.g },
       a: { n: "Passes", c: "PAS", phi: 1.1, adv: .8, f: g => g.a }
+    },
+    foot: {
+      but: { n: "Buteur", l: "Marque au moins un but", f: g => g.g },
+      pas: { n: "Passe D", l: "Fait au moins une passe décisive", f: g => g.a },
+      dec: { n: "Décisif", l: "But ou passe décisive", f: g => g.g + g.a }
     }
   };
+  // Basket européen : matchs plus courts et temps de jeu plus irrégulier, réglé sur les matchs réels de 2026-27
+  STATS.bask = Object.fromEntries(Object.entries(STATS.nba).map(([k, v]) => [k, { ...v, phi: { pts: 3.6, reb: 1.45, ast: 1.4, tpm: 1.15, pra: 3.8 }[k] }]));
+  /* Foot : les buts sont rares, donc on mélange les buts marqués avec les tirs (cadrés ou non),
+     et on rapproche du niveau habituel du poste quand le joueur a peu de matchs. */
+  const POSTE = { F: [.30, .13], M: [.11, .12], D: [.04, .06] }, BANC = .3;
+  function foot(games, stat, ctx) {
+    const [pb, pp] = POSTE[ctx.pos] || POSTE.M; let sw = 0, sw2 = 0, b = 0, a = 0;
+    games.forEach((g, i) => { const w = Math.pow(.5, i / DEMI) * (g.prev ? .5 : 1); sw += w; sw2 += w * w; b += w * (.5 * g.g + .5 * (.22 * g.so + .035 * g.sh)); a += w * g.a; });
+    if (!sw) return null;
+    const lb = (b + pb * 4) / (sw + 4), la = (a + pp * 8) / (sw + 8), brut = stat === "but" ? lb : stat === "pas" ? la : lb + la;
+    const f = { adv: ctx.adv ? clip(ctx.adv, .65, 1.4) : 1, lieu: ctx.dom == null ? 1 : ctx.dom ? 1.1 : .9, abs: 1, tit: 1 };
+    // compo connue : un titulaire joue plus longtemps que sa moyenne, un remplaçant beaucoup moins
+    if (ctx.compo != null && ctx.tit != null) f.tit = (ctx.compo ? 1 : BANC) / (ctx.tit + BANC * (1 - ctx.tit));
+    const m = brut * f.adv * f.lieu * f.tit;
+    return { m, brut, f, neff: sw * sw / sw2, p: l => auMoins(m, 1.02, l) };
+  }
   const clip = (x, a, b) => Math.min(b, Math.max(a, x));
 
   // chance d'avoir au moins `ligne`
@@ -47,7 +68,7 @@
     const S = STATS[sp][stat], o = { adv: 1, lieu: 1, abs: 1 };
     if (!ctx) return o;
     if (ctx.adv) o.adv = clip(1 + S.adv * (ctx.adv - 1), .88, 1.12);
-    if (ctx.dom != null) { const h = sp === "nba" ? .01 : .03; o.lieu = ctx.dom ? 1 + h : 1 - h; }
+    if (ctx.dom != null) { const h = { nba: .01, bask: .02 }[sp] || .03; o.lieu = ctx.dom ? 1 + h : 1 - h; }
     // Coéquipier absent : une partie de ses tirs/rebonds/passes est redistribuée,
     // seulement pour la part des matchs récents où il jouait (sinon c'est déjà dans la moyenne).
     if (sp === "nba") {
@@ -61,6 +82,7 @@
     return o;
   }
   function chances(games, sp, stat, ctx) {
+    if (sp === "foot") return foot(games, stat, ctx || {});
     const b = base(games, sp, stat); if (!b) return null;
     const f = facteurs(sp, stat, ctx), m = b.m * f.adv * f.lieu * f.abs;
     return { m, brut: b.m, f, neff: b.neff, p: l => auMoins(m, b.phi, l) };

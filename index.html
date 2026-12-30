@@ -250,11 +250,11 @@ async function loadLog(sp, id){
   if(sp==="bask"){ await init(sp); return d.players[id]?.log || []; }
   if(d.logs[id] && Date.now()-d.logs[id].t < 10*6e4) return d.logs[id].g;
   if(sp==="foot"){
-    await init(sp); const p=d.players[id], t=d.teams[p?.tm]||{}, u=`${WEB(sp)}/athletes/${id}/gamelog`, y=saison(), dom=t.lg&&t.lg!=="uefa.champions", vus=new Set(); let g=[];
+    await init(sp); const u=`${WEB(sp)}/athletes/${id}/gamelog`, y=saison(), vus=new Set(); let g=[];
     const un = async (x,prev)=>{ parseLog(sp, await getJ(u+x), prev).forEach(m=>{ if(!vus.has(m.id)){ vus.add(m.id); g.push(m); } }); };
-    await un(dom?`?league=${t.lg}&season=${y}`:"", false);
-    if(t.cl) try{ await un(`?league=uefa.champions&season=${y}`, false); }catch(e){}
-    if(g.length<12) try{ await un(`?season=${y-1}${dom?"&league="+t.lg:""}`, true); }catch(e){}
+    // sans paramètre : son championnat ; avec la saison : l'autre compétition (Europe, le plus souvent)
+    await Promise.all([un("", false), un(`?season=${y}`, false).catch(()=>{})]);
+    if(g.length<12) try{ await un(`?season=${y-1}`, true); }catch(e){}
     g.sort((a,b)=>a.d<b.d?1:-1); d.logs[id]={t:Date.now(), g}; return g;
   }
   const u = `${WEB(sp)}/athletes/${id}/gamelog`, j = await getJ(u);

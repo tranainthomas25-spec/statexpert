@@ -1,0 +1,31 @@
+name: Donnees foot et basket
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      quoi:
+        description: 'el,lnb,acb,bbl,foot (vide = tout)'
+        default: ''
+  push:
+    paths: [robot.mjs]
+permissions:
+  contents: write
+concurrency: donnees
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node robot.mjs
+        env:
+          QUOI: ${{ inputs.quoi }}
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Donnees foot et basket" && git pull --rebase && git push)
